@@ -164,6 +164,7 @@ label{display:block;color:var(--mut);margin-bottom:6px;font-size:12px;font-weigh
   .top{gap:8px;padding:12px 0;margin-bottom:16px}
   .brand{font-size:14px}
   .st{font-size:11px}
+  .st span{display:none}
   .ghost{height:30px;min-width:30px;padding:0 8px;font-size:11px}
   .pn{padding:16px;border-radius:12px}
   .chips{gap:16px}
@@ -187,8 +188,9 @@ label{display:block;color:var(--mut);margin-bottom:6px;font-size:12px;font-weigh
 <main>
   <header class="top">
     <a class="brand" href="#/"><i data-lucide="layers"></i>Tiyoy Tools</a>
-    <span class="st wait" id="st"><i></i><span>Memeriksa</span></span>
+    <span class="st wait" id="st" title="Status API"><i></i><span>Memeriksa</span></span>
     <a class="ghost" id="docs" target="_blank" rel="noopener"><i data-lucide="code-xml"></i>API</a>
+    <button class="ghost" id="apikey" title="Atur API Key" aria-label="Atur API Key"><i data-lucide="key-round"></i></button>
     <button class="ghost" id="theme" aria-label="Tema"><i data-lucide="sun"></i></button>
   </header>
   <div id="view"></div>
@@ -197,6 +199,8 @@ label{display:block;color:var(--mut);margin-bottom:6px;font-size:12px;font-weigh
 <div id="toast"></div>
 <script>
 const API='https://api.nexadev.my.id',UP='https://clooud.my.id/uploder/',DOCS=API;
+const KEYL='nx-key';
+const getKey=()=>{try{return localStorage.getItem(KEYL)||''}catch{return ''}};
 const TIMEOUT=120000; // 2 menit untuk semua request
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -256,7 +260,11 @@ const ICN={
 'bot':'<rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 8V4.5"/><circle cx="12" cy="3.5" r="1"/><circle cx="9" cy="14" r="1.2"/><circle cx="15" cy="14" r="1.2"/>',
 'qr-code':'<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM20.5 14v3.5H17M14 20.5h3"/>',
 'book-open':'<path d="M12 6.5C10.5 5 8 4.5 3.5 4.5v14c4.5 0 7 .5 8.5 2 1.5-1.5 4-2 8.5-2v-14C16 4.5 13.5 5 12 6.5z"/><path d="M12 6.5v14"/>',
-'send':'<path d="M21 3 10 14"/><path d="M21 3l-6.5 18-4-7-7-4z"/>'
+'send':'<path d="M21 3 10 14"/><path d="M21 3l-6.5 18-4-7-7-4z"/>',
+'key-round':'<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9"/><path d="m17 6 2 2"/><path d="m14 9 2 2"/>',
+'pen-tool':'<path d="m12 19 7-7 3 3-7 7z"/><path d="m18 13-5.5-5.5"/><path d="m12 6.5 1-4 4 1 2 3-3 3z"/><path d="m5 21 3-7 4 4-7 3z"/>',
+'activity':'<path d="M3 12h4l3 8 4-16 3 8h4"/>',
+'newspaper':'<path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2z"/><path d="M18 14h-8M15 18h-5M10 6h8v4h-8z"/>'
 };
 const dash=s=>s.replace(/<(path|circle|rect|line|polyline|ellipse)\b/g,'<$1 pathLength="1"');
 function ic(){
@@ -469,7 +477,79 @@ gen:j=>{
   walk(j,'');
   const msg=j.message||j.msg||(j.data&&j.data.message);
   return{title:'Hasil',sub:typeof msg==='string'?msg:'',info}
-}
+},
+media:j=>{
+  const urls=[],seen=new Set();
+  const walk=o=>{
+    if(typeof o==='string'){if(/^https?:\/\//.test(o)&&!seen.has(o)){seen.add(o);urls.push(o)}}
+    else if(Array.isArray(o))o.forEach(walk);
+    else if(o&&typeof o==='object')Object.values(o).forEach(walk);
+  };
+  walk(j);
+  const dl=urls.filter(u=>/(\.(mp4|webm|mov|mkv|mp3|m4a|wav|ogg|flac|jpg|jpeg|png|webp)(\?|$)|download|cdn|token|media|video|audio)/i.test(u)).slice(0,30).map((u,i)=>{
+    const t=/\.(jpe?g|png|webp|gif)(\?|$)/i.test(u)?'image':/\.(mp3|m4a|wav|ogg|flac)(\?|$)/i.test(u)?'audio':/\.(mp4|webm|mov|mkv)(\?|$)/i.test(u)?'video':'link';
+    return{t,l:'Media '+(i+1),u,n:'media-'+(i+1)+(t==='video'?'.mp4':t==='audio'?'.mp3':t==='image'?'.jpg':'')};
+  });
+  return{title:j.title||(j.data&&j.data.title)||'Hasil',sub:typeof j.message==='string'?j.message:'',dl};
+},
+list:j=>{
+  let arr=j.data||j.results||j.result||[];
+  if(arr&&!Array.isArray(arr))arr=arr.results||arr.data||arr.items||arr.tracks||[];
+  if(!Array.isArray(arr))return P.gen(j);
+  return{title:'Hasil',sub:j.query?('Kueri: '+j.query):'',info:[['Total',arr.length]],dl:arr.slice(0,40).map((x,i)=>{
+    if(typeof x==='string')return null;
+    const t=[x.title||x.song||x.name||x.judul||('Item '+(i+1))].concat(x.artist?['— '+x.artist]:[]).join(' ');
+    const u=x.url||x.link||x.tab_url||x.share_url||x.page||'';
+    return u?{t:'link',l:String(t),u}:null;
+  }).filter(Boolean)};
+},
+news:j=>{
+  const arr=Array.isArray(j.data)?j.data:[];
+  return{title:'Berita',info:[['Total',arr.length||j.count||0]],dl:arr.slice(0,40).map((x,i)=>({t:'link',l:(x.title||'Berita '+(i+1))+(x.time?' · '+x.time:''),u:x.url||x.link}))};
+},
+anime:j=>{
+  const d=j.data||{};
+  const arr=Array.isArray(d)?d:(d.results||d.animeList||d.comics||d.popular||d.latest||(d.schedule&&(d.schedule.All||Object.values(d.schedule).flat()))||[]);
+  const a=Array.isArray(arr)?arr:[];
+  return{title:'Daftar',info:[['Total',a.length]],dl:a.slice(0,40).map((x,i)=>({t:'link',l:(x.title||x.name||'Item '+(i+1))+((x.latestEpisode||x.latest_chapter)?' · '+(x.latestEpisode||x.latest_chapter):''),u:x.link||x.url||x.href||''})).filter(x=>x.u)};
+},
+imgs:j=>{
+  const urls=[],seen=new Set();
+  const walk=o=>{
+    if(typeof o==='string'){if(/^https?:\/\//.test(o)&&/\.(jpe?g|png|webp|gif)(\?|$)/i.test(o)&&!seen.has(o)){seen.add(o);urls.push(o)}}
+    else if(Array.isArray(o))o.forEach(walk);
+    else if(o&&typeof o==='object')Object.values(o).forEach(walk);
+  };
+  walk(j);
+  return{title:'Gambar',info:[['Total',urls.length]],dl:urls.slice(0,60).map((x,i)=>({t:'image',l:'Gambar '+(i+1),u:x,n:'gambar-'+(i+1)}))};
+},
+amsDetail:j=>{const d=j.data||{};const inf=Object.entries(d.info||{});return{title:d.title||'Detail',thumb:d.image,desc:d.sinopsis||'',info:[['Genre',(d.genres||[]).join(', ')],...inf]}},
+amsStream:j=>{const d=j.data||{};const dl=[];if(d.streamUrl)dl.push({t:'link',l:'Stream utama',u:d.streamUrl});(d.alternativeLinks||[]).forEach(x=>dl.push({t:'link',l:x.server||'Server',u:x.url}));return{title:'Stream',dl}},
+komikuDetail:j=>{const d=j.data||{};const ch=d.chapters||d.chapter_list||[];return{title:d.title,sub:d.slug,thumb:d.thumbnail,desc:d.synopsis,info:[['Total chapter',ch.length],['URL',d.url]],dl:ch.slice(0,80).map((c,i)=>({t:'link',l:c.title||c.chapter||c.name||('Chapter '+(i+1)),u:c.url||c.link||''})).filter(x=>x.u)}},
+yt:j=>{const d=j.data||{};const isA=/\.mp3($|\?)/i.test(d.url||'')||/audio|mp3/i.test(d.filename||'');return{title:j.title,sub:[j.channel,j.duration,j.views].filter(Boolean).join(' · '),thumb:j.thumbnail,info:[['Kualitas',d.quality],['Ukuran',d.size],['Format',d.extension]],dl:d.url?[{t:isA?'audio':'video',l:d.filename||'Unduh',u:d.url,n:d.filename||('yt.'+(d.extension||'mp4'))}]:[]}},
+fb:j=>{const arr=j.data||[];return{title:'Facebook',info:[['Total',arr.length]],dl:arr.map((x,i)=>({t:'video',l:'Video '+(x.quality||i+1),u:x.url,n:'fb-'+(i+1)+'.mp4'}))}},
+igAll:j=>{const r=j.result||{};return{title:'Instagram',sub:r.original_url,info:[['Total file',r.total_files]],dl:(r.urls||[]).map((u,i)=>({t:/\.(jpe?g|png|webp)/i.test(u)?'image':'video',l:'File '+(i+1),u,n:'ig-'+(i+1)}))}},
+sc:j=>{const r=j.result||{},s=r.best_stream||{},a=r.artist||{},aw=r.artwork||{};return{title:r.title,sub:(a.username||'')+(r.genre?' · '+r.genre:''),thumb:aw.large||aw.medium,info:[['Durasi',r.duration],['Plays',(r.stats||{}).plays],['Likes',(r.stats||{}).likes],['Genre',r.genre]],dl:s.url?[{t:'link',l:'Stream '+(s.quality||'')+' '+(s.mime_type||''),u:s.url}]:[]}},
+spl:j=>{const d=j.data||{};const tr=j.tracks||[];return{title:d.title,sub:'Playlist · '+tr.length+' track',thumb:d.cover,dl:tr.map((x,i)=>({t:'link',l:(x.title||'Track '+(i+1))+(x.duration?' · '+x.duration:''),u:x.url}))}},
+ytpl:j=>{const d=j.data||{},p=d.playlist||{},v=d.videos||[];return{title:p.title,sub:[p.channel,p.videoCount,p.viewCount].filter(Boolean).join(' · '),thumb:p.thumbnail,info:[['Total video',v.length]],dl:v.map((x,i)=>({t:'link',l:(x.title||'Video '+(i+1))+(x.time?' · '+x.time:''),u:x.url}))}},
+cai:j=>({title:'Character AI',dl:(j.data||[]).slice(0,20).map((x,i)=>{const d=x.document||{};return{t:'link',l:(d.name||'Character')+(d.title?' — '+String(d.title).replace(/\n/g,' '):''),u:'https://character.ai/character/'+(d.character_id||'')}})}),
+prompt:j=>({title:'Prompt',text:(j.data&&j.data.prompt)||j.prompt||''}),
+quote:j=>({title:'Quote Bucin',text:j.quote||''}),
+lyric:j=>{const d=j.data||{};return{title:d.title||'Lirik',text:d.lyric||''}},
+mcpdl:j=>{const d=j.data||{};const rs=d.results||[];return{title:'MCPDL',info:[['Total',(d.meta||{}).total],['Halaman',((d.meta||{}).page||1)+' / '+((d.meta||{}).page_count||1)]],dl:rs.slice(0,30).map(x=>({t:'link',l:x.title||x.slug,u:x.url||x.link||('https://mcpedl.com/'+(x.slug||''))}))}},
+lahelu:j=>{const p=((j.data||{}).postInfos)||[];return{title:'Lahelu',info:[['Total',p.length]],dl:p.slice(0,30).map((x,i)=>{const c=(x.content||[]).find(y=>y.type===1||y.type===4)||(x.content||[])[0]||{};return{t:c.value&&/\.(mp4|webm)/i.test(c.value)?'video':'image',l:(x.title||'Post '+(i+1))+' · ▲'+(x.totalUpvotes||0),u:c.value||'',n:'lahelu-'+(i+1)}}).filter(x=>x.u)}},
+sticker:j=>{const r=j.result||{},p=r.pack||{};return{title:p.title||'Stickerly',sub:p.share_url,thumb:p.cover_url,info:[['Total stiker',(r.stats||{}).total_stickers],['PNG',(r.stats||{}).png_count],['WebP',(r.stats||{}).webp_count]],dl:(r.stickers||[]).map((s,i)=>({t:'image',l:'Stiker '+(s.index||i+1),u:s.url,n:'sticker-'+(s.index||i+1)+'.'+(s.format||'png')}))}},
+doa:j=>{const d=j.data||[];return{title:'Doa Harian',info:[['Total',d.length]],text:d.map((x,i)=>'**'+(x.judul||'Doa '+(i+1))+'**\n\n'+(x.arab||'')+'\n\n'+(x.latin||'')+'\n\n'+(x.terjemahan||'')).join('\n\n')}},
+quranS:j=>{const s=j.surah||{};const arr=(j.data||[]).map(x=>({nomorAyat:x.ayat,teksArab:x.arab,teksLatin:x.latin,teksIndonesia:x.indonesia}));return{title:(s.nama||'')+' — '+(s.arti||''),sub:'Surah '+(s.nomor||''),info:[['Jumlah ayat',s.jumlahAyat],['Sumber',j.source]],ayat:arr}},
+strs:j=>{const d=Array.isArray(j.data)?j.data:[];return{title:'Daftar',info:[['Total',d.length]],text:d.map((x,i)=>(i+1)+'. '+(typeof x==='string'?x:JSON.stringify(x))).join('\n')}},
+sholat:j=>{const d=j.data||{},rows=d.jadwal||[];return{title:[d.provinsi,d.kabkota].filter(Boolean).join(' · '),sub:(d.bulan_nama||'')+' '+(d.tahun||''),text:rows.map(r=>'**'+(r.hari||'')+', '+(r.tanggal_lengkap||'')+'**\nImsak '+r.imsak+' · Subuh '+r.subuh+' · Terbit '+r.terbit+' · Dhuha '+r.dhuha+' · Dzuhur '+r.dzuhur+' · Ashar '+r.ashar+' · Maghrib '+r.maghrib+' · Isya '+r.isya).join('\n\n')}},
+ml:j=>{const d=j.data||{};return{title:d.username||'Mobile Legends',info:[['Username',d.username],['Region',d.region]]}},
+roblox:j=>{const d=j.data||{};return{title:d.displayName||d.name,sub:'@'+(d.name||''),thumb:d.avatar,info:[['ID',d.id],['Nama',d.name],['Display',d.displayName],['Friends',d.friends],['Followers',d.followers],['Following',d.followings],['Verified',d.hasVerifiedBadge?'Ya':'Tidak'],['Banned',d.isBanned?'Ya':'Tidak'],['Dibuat',d.created]]}},
+social:j=>{const d=j.data||{};return{title:d.name||d.username,sub:'@'+(d.username||''),thumb:d.photo,info:[['Username',d.username],['Nama',d.name],['Posts',d.posts],['Followers',d.followers],['Following',d.following],['Likes',d.likes],['Verified',d.verified?'Ya':'Tidak'],['Private',d.private?'Ya':'Tidak'],['Bio',d.bio],['ID',d.id]]}},
+gh:j=>{const d=j.data||{};return{title:d.name||d.username,sub:'@'+(d.username||''),thumb:d.avatar,info:[['Username',d.username],['Nama',d.name],['Bio',d.bio],['Company',d.company],['Lokasi',d.location],['Blog',d.blog],['Repo publik',d.public_repos],['Gist',d.public_gists],['Followers',d.followers],['Following',d.following],['Dibuat',d.created_at],['Update',d.updated_at]],dl:d.profile_url?[{t:'link',l:'Buka profil GitHub',u:d.profile_url}]:[]}},
+supersus:j=>{const d=j.result||{};return{title:d.nickname||'SuperSus',info:[['Nickname',d.nickname],['Space ID',d.space_id],['Banned',d.banned?'Ya':'Tidak']]}},
+efoot:j=>{const d=j.result||{};const ph=d.photo||{};return{title:d.name,sub:d.description,thumb:ph.url,info:[['ID',d.id],['Nama',d.name]],dl:ph.full?[{t:'image',l:'Foto',u:ph.full,n:'pemain'}]:[]}},
+chords:j=>{const d=j.detail||{};return{title:d.song,sub:d.artist,info:[['Artist',d.artist],['Tipe',d.type],['Versi',d.version],['Rating',d.rating],['Votes',d.votes],['Difficulty',d.difficulty],['Capo',d.capo],['Tuning',(d.tuning||{}).name]],dl:d.tab_url?[{t:'link',l:'Buka tab',u:d.tab_url}]:[]}}
 };
 
 /* ===== daftar tools ===== */
@@ -500,9 +580,114 @@ const T=[
 {id:'ampreset',c:'Tools',n:'AM Preset',i:'sliders-horizontal',p:'/api/ampreset',kind:'json',parse:P.amp,f:[{k:'url',l:'Link TikTok preset',t:LK,ph:'https://vt.tiktok.com/...'}]},
 {id:'wink',c:'Tools',n:'Wink HD',i:'sparkles',p:'/api/wink',kind:'json',parse:P.wink,f:[{k:'url',l:'Gambar',t:IMG}]},
 {id:'ngl',c:'Tools',n:'NGL',i:'send',p:'/tools/nglspam/',kind:'json',parse:P.gen,f:[{k:'url',l:'Link NGL',t:LK,ph:'https://ngl.link/username'},{k:'pesan',l:'Pesan',ph:'hallo'},{k:'jumlah',l:'Jumlah',d:'1',im:'numeric'}]},
+{id:'gpt4',c:'AI',n:'GPT-4',i:'bot',p:'/ai/gpt4',kind:'json',parse:P.gpt,f:[{k:'q',l:'Pertanyaan',ph:'apa itu php'}]},
+{id:'felo',c:'AI',n:'Felo AI',i:'bot',p:'/ai/felo',kind:'json',parse:P.gpt,f:[{k:'q',l:'Pertanyaan',ph:'apa itu javascript'}]},
+{id:'llama',c:'AI',n:'Meta Llama',i:'bot',p:'/ai/llama',kind:'json',parse:P.gpt,f:[{k:'q',l:'Pertanyaan',ph:'apa itu php'}]},
+{id:'deepsek',c:'AI',n:'DeepSeek AI',i:'bot',p:'/ai/deepsek',kind:'json',parse:P.gpt,f:[{k:'text',l:'Pertanyaan',ph:'apa itu node.js'}]},
+{id:'cai',c:'AI',n:'Character AI',i:'message-circle',p:'/ai/cai',kind:'json',parse:P.cai,f:[{k:'q',l:'Kata kunci karakter',ph:'sukuna'}]},
+{id:'imgprompt',c:'AI',n:'Img to Prompt',i:'image',p:'/ai/imgtopromt',kind:'json',parse:P.prompt,f:[{k:'url',l:'URL gambar',t:IMG}]},
+{id:'suno',c:'AI',n:'Suno AI Music',i:'music-2',p:'/api/suno/',kind:'json',parse:P.gen,key:1,f:[{k:'prompt',l:'Prompt / lirik',ph:'patah hati di malam sepi'},{k:'title',l:'Judul',ph:'Sad',opt:1},{k:'style',l:'Style',ph:'rock',opt:1},{k:'instrument',l:'Instrumental (true/false)',ph:'false',opt:1}]},
+{id:'sunotask',c:'AI',n:'Suno Task Status',i:'music-2',p:'/api/sunotask/',kind:'json',parse:P.gen,key:1,f:[{k:'task_id',l:'Task ID'}]},
+{id:'text2music',c:'AI',n:'Text2Music',i:'music-2',p:'/api/text2music/',kind:'json',parse:P.gen,key:1,f:[{k:'prompt',l:'Deskripsi musik',ph:'cinta yang hilang'},{k:'duration',l:'Durasi (detik)',ph:'60',im:'numeric',opt:1}]},
+{id:'text2musicget',c:'AI',n:'Text2Music Get',i:'music-2',p:'/api/text2musicget/',kind:'json',parse:P.gen,key:1,f:[{k:'task_id',l:'Task ID'}]},
+{id:'deepseekv4',c:'AI',n:'DeepSeek V4 Flash',i:'bot',p:'/api/deepseek-v4-flash',kind:'json',parse:P.gpt,key:1,f:[{k:'text',l:'Pertanyaan',ph:'apa itu php'}]},
+{id:'aio',c:'Downloader',n:'AIO Downloader',i:'download',p:'/api/aio',kind:'json',parse:P.media,f:[{k:'url',l:'Link media',t:LK,ph:'https://vt.tiktok.com/...'}]},
+{id:'soundcloud',c:'Downloader',n:'SoundCloud',i:'headphones',p:'/api/soundcloud/',kind:'json',parse:P.sc,f:[{k:'url',l:'Link SoundCloud',t:LK,ph:'https://soundcloud.com/...'}]},
+{id:'facebook',c:'Downloader',n:'Facebook',i:'video',p:'/api/fb',kind:'json',parse:P.fb,f:[{k:'url',l:'Link Facebook',t:LK,ph:'https://www.facebook.com/...'}]},
+{id:'igall',c:'Downloader',n:'Instagram (Semua)',i:'camera',p:'/api/ig',kind:'json',parse:P.igAll,f:[{k:'url',l:'Link Instagram',t:LK,ph:'https://www.instagram.com/p/...'}]},
+{id:'igstories',c:'Downloader',n:'Instagram Stories',i:'camera',p:'/api/igstories/',kind:'json',parse:P.media,f:[{k:'username',l:'Username Instagram',ph:'username'}]},
+{id:'ytplay',c:'Downloader',n:'YouTube Audio (Cari)',i:'headphones',p:'/api/ytplay',kind:'json',parse:P.yt,f:[{k:'q',l:'Judul lagu',ph:'alone'}]},
+{id:'ytvideo',c:'Downloader',n:'YouTube Video (Cari)',i:'video',p:'/api/ytvideo',kind:'json',parse:P.yt,f:[{k:'q',l:'Judul video',ph:'cocomelon'}]},
+{id:'ytmp4',c:'Downloader',n:'YouTube MP4',i:'video',p:'/api/ytmp4',kind:'json',parse:P.yt,f:[{k:'url',l:'Link YouTube',t:LK,ph:'https://youtu.be/...'},{k:'type',l:'Tipe',t:'sel',o:['video','audio']},{k:'quality',l:'Kualitas',t:'sel',o:['360p','480p','720p','1080p']}]},
+{id:'spotifyplay',c:'Downloader',n:'Spotify Cari',i:'headphones',p:'/api/spotifyplay',kind:'json',parse:P.spo,f:[{k:'q',l:'Judul lagu',ph:'karna kamu'}]},
+{id:'spotifypl',c:'Downloader',n:'Spotify Playlist',i:'headphones',p:'/api/spotifypl',kind:'json',parse:P.spl,f:[{k:'url',l:'Link playlist Spotify',t:LK,ph:'https://open.spotify.com/playlist/...'}]},
+{id:'ytplaylist',c:'Downloader',n:'YouTube Playlist',i:'video',p:'/api/ytplaylist',kind:'json',parse:P.ytpl,f:[{k:'url',l:'Link playlist YouTube',t:LK,ph:'https://youtube.com/playlist?list=...'}]},
+{id:'brat',c:'Canvas',n:'Brat',i:'message-square-text',p:'/api/canvas/brat',kind:'img',f:[{k:'text',l:'Teks',ph:'halo'}]},
+{id:'bratvid',c:'Canvas',n:'Brat Video',i:'video',p:'/api/canvas/bratvid',kind:'blob',f:[{k:'text',l:'Teks',ph:'halo'}]},
+{id:'bratvid2',c:'Canvas',n:'Brat Video 2',i:'video',p:'/api/bratvid2',kind:'blob',f:[{k:'text',l:'Teks',ph:'halo'}]},
+{id:'fakeff4',c:'Canvas',n:'Fake FF Squad',i:'users',p:'/api/fakeff4/',kind:'img',f:[{k:'nickname1',l:'Nickname 1',ph:'Satu'},{k:'nickname2',l:'Nickname 2',ph:'Dua'},{k:'nickname3',l:'Nickname 3',ph:'Tiga'},{k:'nickname4',l:'Nickname 4',ph:'Empat'}]},
+{id:'fakeff5',c:'Canvas',n:'Fake FF Quintet',i:'users',p:'/api/fakeff5/',kind:'img',f:[{k:'nickname1',l:'Nickname 1',ph:'A'},{k:'nickname2',l:'Nickname 2',ph:'B'},{k:'nickname3',l:'Nickname 3',ph:'C'},{k:'nickname4',l:'Nickname 4',ph:'D'},{k:'nickname5',l:'Nickname 5',ph:'E'}]},
+{id:'fakeffold',c:'Canvas',n:'Fake FF Old',i:'user',p:'/api/fakeffold',kind:'img',f:[{k:'username',l:'Username',ph:'tiyoy'}]},
+{id:'fakeml',c:'Canvas',n:'Fake ML',i:'user',p:'/api/fakeml',kind:'img',f:[{k:'username',l:'Username',ph:'tiyoy'},{k:'avatar',l:'Avatar',t:IMG,opt:1}]},
+{id:'drakmeme',c:'Canvas',n:'Drake Meme',i:'message-square-quote',p:'/drakmeme',kind:'img',f:[{k:'text1',l:'Teks ditolak',ph:'baso'},{k:'text2',l:'Teks disukai',ph:'mie ayam'}]},
+{id:'ttp',c:'Canvas',n:'TTP (Text to PNG)',i:'message-square',p:'/api/ttp',kind:'img',f:[{k:'text',l:'Teks',ph:'hallo'},{k:'color',l:'Warna (hex)',ph:'fffff0',opt:1}]},
+{id:'smeme',c:'Canvas',n:'Smeme',i:'image',p:'/smeme',kind:'img',f:[{k:'url',l:'URL gambar',t:IMG},{k:'top',l:'Teks atas',ph:'Halo bree'},{k:'bottom',l:'Teks bawah',ph:'Ini smeme'}]},
+{id:'pngtoascii',c:'Canvas',n:'Foto to ASCII',i:'image',p:'/api/pngtoascli/',kind:'img',f:[{k:'url',l:'URL foto',t:IMG}]},
+{id:'mp4toascii',c:'Canvas',n:'MP4 to ASCII',i:'film',p:'/api/toascli/',kind:'blob',f:[{k:'url',l:'URL video MP4',ph:'https://...mp4'}]},
+{id:'musiccard',c:'Canvas',n:'Music Card',i:'music',p:'/api/musiccard/',kind:'blob',f:[{k:'lagu',l:'Judul lagu',ph:'amnesia'},{k:'artis',l:'Artis',ph:'Al-Ghazali'}]},
+{id:'ams-search',c:'Anime',n:'Animasu Search',i:'search',p:'/animasu',kind:'json',parse:P.anime,f:[{k:'search',l:'Judul anime',ph:'jujutsu kaisen'}]},
+{id:'ams-detail',c:'Anime',n:'Animasu Detail',i:'book-open',p:'/animasu',kind:'json',parse:P.amsDetail,f:[{k:'details',l:'URL detail anime',ph:'https://v1.animasu.work/anime/...'}]},
+{id:'ams-stream',c:'Anime',n:'Animasu Stream',i:'play',p:'/animasu',kind:'json',parse:P.amsStream,f:[{k:'stream',l:'URL episode',ph:'https://v1.animasu.work/...'}]},
+{id:'ams-ongoing',c:'Anime',n:'Animasu Ongoing',i:'film',p:'/animasu',kind:'json',parse:P.anime,x:{ongoing:'1'},f:[{k:'page',l:'Halaman',d:'1',im:'numeric'}]},
+{id:'ams-completed',c:'Anime',n:'Animasu Completed',i:'film',p:'/animasu',kind:'json',parse:P.anime,x:{completed:'1'},f:[{k:'page',l:'Halaman',d:'1',im:'numeric'}]},
+{id:'ams-popular',c:'Anime',n:'Animasu Populer',i:'sparkles',p:'/animasu',kind:'json',parse:P.anime,x:{popular:'1'},f:[{k:'page',l:'Halaman',d:'1',im:'numeric'}]},
+{id:'ams-schedule',c:'Anime',n:'Animasu Jadwal',i:'sliders-horizontal',p:'/animasu',kind:'json',parse:P.anime,x:{schedule:'1'},f:[]},
+{id:'aku-search',c:'Anime',n:'Animekuindo Search',i:'search',p:'/anime',kind:'json',parse:P.anime,f:[{k:'search',l:'Judul anime',ph:'one piece'}]},
+{id:'aku-detail',c:'Anime',n:'Animekuindo Detail',i:'book-open',p:'/anime',kind:'json',parse:P.amsDetail,f:[{k:'details',l:'URL detail anime'}]},
+{id:'aku-stream',c:'Anime',n:'Animekuindo Stream',i:'play',p:'/anime',kind:'json',parse:P.amsStream,f:[{k:'stream',l:'URL episode'}]},
+{id:'aku-recent',c:'Anime',n:'Animekuindo Terbaru',i:'film',p:'/anime',kind:'json',parse:P.anime,x:{recent:'1'},f:[{k:'page',l:'Halaman',d:'1',im:'numeric'}]},
+{id:'aku-completed',c:'Anime',n:'Animekuindo Tamat',i:'film',p:'/anime',kind:'json',parse:P.anime,x:{completed:'1'},f:[{k:'page',l:'Halaman',d:'1',im:'numeric'}]},
+{id:'komiku-home',c:'Anime',n:'Komiku Home',i:'book-open',p:'/komiku/home',kind:'json',parse:P.anime,f:[{k:'page',l:'Halaman',d:'1',im:'numeric',opt:1}]},
+{id:'komiku-latest',c:'Anime',n:'Komiku Terbaru',i:'book-open',p:'/komiku/latest',kind:'json',parse:P.anime,f:[{k:'page',l:'Halaman',d:'1',im:'numeric',opt:1}]},
+{id:'komiku-detail',c:'Anime',n:'Komiku Detail',i:'book-open',p:'/komiku/details',kind:'json',parse:P.komikuDetail,f:[{k:'slug',l:'Slug komik',ph:'one-piece'}]},
+{id:'komiku-search',c:'Anime',n:'Komiku Search',i:'search',p:'/komiku/search',kind:'json',parse:P.anime,f:[{k:'q',l:'Kata kunci',ph:'one piece'},{k:'page',l:'Halaman',d:'1',im:'numeric',opt:1}]},
+{id:'komiku-chapter',c:'Anime',n:'Komiku Chapter',i:'image',p:'/komiku/chapter',kind:'json',parse:P.imgs,f:[{k:'slug',l:'Slug chapter'}]},
+{id:'komikindo',c:'Anime',n:'Komikindo Search',i:'search',p:'/komik',kind:'json',parse:P.anime,f:[{k:'q',l:'Kata kunci',ph:'nano'}]},
+{id:'rpap',c:'Random',n:'Random PAP',i:'image',p:'/api/random/pap',kind:'img',f:[]},
+{id:'ranime',c:'Random',n:'Random Anime',i:'image',p:'/api/random/anime',kind:'img',f:[]},
+{id:'quotebucin',c:'Random',n:'Quote Bucin',i:'message-square-quote',p:'/api/random/quotebucin',kind:'json',parse:P.quote,f:[]},
+{id:'mcpdl',c:'Search',n:'MCPDL Search',i:'search',p:'/api/mcpdl/',kind:'json',parse:P.mcpdl,f:[{k:'q',l:'Kata kunci',ph:'lucky block'}]},
+{id:'ytsearch',c:'Search',n:'YouTube Search',i:'search',p:'/tools/ytsearch',kind:'json',parse:P.list,f:[{k:'q',l:'Kata kunci',ph:'karna kamu'}]},
+{id:'lyric',c:'Search',n:'Lyric Search',i:'music',p:'/api/lyric',kind:'json',parse:P.list,f:[{k:'q',l:'Judul lagu',ph:'alone'}]},
+{id:'lyricget',c:'Search',n:'Lyric Detail',i:'music',p:'/api/lyric',kind:'json',parse:P.lyric,f:[{k:'q',l:'URL Genius',t:LK,ph:'https://genius.com/...'}]},
+{id:'lahelu',c:'Search',n:'Lahelu Search',i:'message-circle',p:'/api/lahelu',kind:'json',parse:P.lahelu,f:[{k:'query',l:'Kata kunci',ph:'sad'}]},
+{id:'soundeffect',c:'Search',n:'Sound Effect',i:'music-2',p:'/api/soundeffect',kind:'json',parse:P.list,f:[{k:'q',l:'Kata kunci',ph:'sad'}]},
+{id:'sedetail',c:'Search',n:'Sound Effect Detail',i:'music-2',p:'/api/soundeffect/detail',kind:'json',parse:P.media,f:[{k:'url',l:'URL MyInstants',t:LK,ph:'https://www.myinstants.com/en/instant/...'}]},
+{id:'detiksearch',c:'Search',n:'Detik Search',i:'search',p:'/api/detik',kind:'json',parse:P.news,f:[{k:'query',l:'Kata kunci',ph:'gempa'}]},
+{id:'sticker',c:'Search',n:'Stickerly Detail',i:'image',p:'/api/stickerget',kind:'json',parse:P.sticker,f:[{k:'url',l:'Link Stickerly',t:LK,ph:'https://sticker.ly/s/...'}]},
+{id:'gempa',c:'Info',n:'Info Gempa BMKG',i:'triangle-alert',p:'/tools/infogempa/',kind:'json',parse:P.gen,f:[]},
+{id:'cuaca',c:'Info',n:'Info Cuaca',i:'sun',p:'/api/cuaca',kind:'json',parse:P.gen,f:[{k:'q',l:'Kota',ph:'bandung'},{k:'index',l:'Index hari',ph:'1',im:'numeric',opt:1}]},
+{id:'channel',c:'Info',n:'Metadata Channel WA',i:'message-circle',p:'/api/channel/',kind:'json',parse:P.gen,f:[{k:'url',l:'Link channel WhatsApp',t:LK,ph:'https://whatsapp.com/channel/...'}]},
+{id:'detiknews',c:'Info',n:'Detik News',i:'newspaper',p:'/api/detiknews',kind:'json',parse:P.news,f:[]},
+{id:'ffnews',c:'Berita',n:'FF News',i:'crosshair',p:'/berita/ffnews/',kind:'json',parse:P.news,f:[]},
+{id:'kompas',c:'Berita',n:'Kompas News',i:'newspaper',p:'/api/kompasnews',kind:'json',parse:P.news,f:[]},
+{id:'doa',c:'Islami',n:'Doa Harian',i:'book-open',p:'/api/doa',kind:'json',parse:P.doa,f:[]},
+{id:'qurans',c:'Islami',n:'Al-Quran Surah',i:'book-open',p:'/api/quran/',kind:'json',parse:P.quranS,f:[{k:'surah',l:'Nomor surah',ph:'1',im:'numeric'},{k:'ayat',l:'Nomor ayat',ph:'1',im:'numeric'}]},
+{id:'sholatprov',c:'Islami',n:'Sholat: Provinsi',i:'book-open',p:'/jadwalsholat/provinsi',kind:'json',parse:P.strs,f:[]},
+{id:'sholatkota',c:'Islami',n:'Sholat: Kab/Kota',i:'book-open',p:'/jadwalsholat/kabkota',kind:'json',parse:P.strs,f:[{k:'provinsi',l:'Provinsi',ph:'Jawa Barat'}]},
+{id:'sholat',c:'Islami',n:'Sholat: Jadwal Bulanan',i:'book-open',p:'/jadwalsholat/jadwal',kind:'json',parse:P.sholat,f:[{k:'provinsi',l:'Provinsi',ph:'Jawa Barat'},{k:'kabkota',l:'Kab/Kota',ph:'Kab. Kuningan'},{k:'bulan',l:'Bulan (1-12)',ph:'12',im:'numeric'},{k:'tahun',l:'Tahun',ph:'2026',im:'numeric'}]},
+{id:'removebg',c:'Tools',n:'Remove Background',i:'image',p:'/tools/remove/',kind:'img',f:[{k:'url',l:'URL gambar',t:IMG}]},
+{id:'removebg2',c:'Tools',n:'RemoveBG v2',i:'image',p:'/api/removebgv2',kind:'img',f:[{k:'url',l:'URL gambar',t:IMG}]},
+{id:'hd',c:'Tools',n:'HD Gambar',i:'sparkles',p:'/tools/hd/',kind:'json',parse:P.media,f:[{k:'image',l:'URL gambar',t:IMG}]},
+{id:'autotrace',c:'Tools',n:'Autotrace',i:'pen-tool',p:'/api/autotrace/',kind:'json',parse:P.media,f:[{k:'url',l:'URL gambar/logo',t:IMG}]},
+{id:'pngtojpg',c:'Tools',n:'PNG to JPG',i:'image',p:'/api/pngtojpg/',kind:'img',f:[{k:'url',l:'URL gambar PNG',t:IMG}]},
+{id:'fotolive',c:'Tools',n:'MP4 to Foto Live',i:'camera',p:'/api/fotolive/',kind:'img',f:[{k:'url',l:'URL video MP4',ph:'https://...mp4'}]},
+{id:'upscale',c:'Tools',n:'Upscale',i:'sparkles',p:'/api/upscale',kind:'img',f:[{k:'url',l:'URL gambar',t:IMG}]},
+{id:'upscale1',c:'Tools',n:'Upscale v1',i:'sparkles',p:'/api/upscale1',kind:'json',parse:P.media,f:[{k:'url',l:'URL gambar',t:IMG},{k:'resolusi',l:'Resolusi',t:'sel',o:['2','4']}]},
+{id:'remini',c:'Tools',n:'Remini',i:'sparkles',p:'/api/remini',kind:'json',parse:P.media,f:[{k:'url',l:'URL foto',t:IMG}]},
+{id:'ssphone',c:'Tools',n:'Screenshot Phone',i:'smartphone',p:'/api/ss',kind:'json',parse:P.media,x:{device:'phone'},f:[{k:'url',l:'URL website',t:LK,ph:'https://...'}]},
+{id:'sstablet',c:'Tools',n:'Screenshot Tablet',i:'smartphone',p:'/api/ss',kind:'json',parse:P.media,x:{device:'tablet'},f:[{k:'url',l:'URL website',t:LK,ph:'https://...'}]},
+{id:'ssdesktop',c:'Tools',n:'Screenshot Desktop',i:'smartphone',p:'/api/ss',kind:'json',parse:P.media,x:{device:'desktop'},f:[{k:'url',l:'URL website',t:LK,ph:'https://...'}]},
+{id:'stalkml',c:'Tools',n:'Stalker ML (Publik)',i:'crosshair',p:'/api/ml',kind:'json',parse:P.ml,f:[{k:'id',l:'User ID',ph:'134972929',im:'numeric'},{k:'zone',l:'Zone ID',ph:'2687',im:'numeric'}]},
+{id:'stalkpubg',c:'Tools',n:'Stalker PUBG',i:'crosshair',p:'/api/pubg',kind:'json',parse:P.gen,f:[{k:'id',l:'ID PUBG',ph:'5119961143',im:'numeric'}]},
+{id:'roblox',c:'Tools',n:'Roblox Stalker',i:'crosshair',p:'/api/roblox',kind:'json',parse:P.roblox,f:[{k:'username',l:'Username Roblox',ph:'Linkmon99'}]},
+{id:'tiktokstalk',c:'Tools',n:'TikTok Stalker',i:'crosshair',p:'/api/tiktokstalker',kind:'json',parse:P.social,f:[{k:'username',l:'Username TikTok',ph:'username'}]},
+{id:'igstalk',c:'Tools',n:'Instagram Stalker',i:'crosshair',p:'/api/instagramstalker',kind:'json',parse:P.social,f:[{k:'username',l:'Username Instagram',ph:'username'}]},
+{id:'twstalk',c:'Tools',n:'Twitter Stalker',i:'crosshair',p:'/api/stalkertwiter',kind:'json',parse:P.gen,f:[{k:'username',l:'Username Twitter',ph:'username'}]},
+{id:'ghstalk',c:'Tools',n:'GitHub Stalker',i:'crosshair',p:'/api/githubstalker',kind:'json',parse:P.gh,f:[{k:'username',l:'Username GitHub',ph:'username'}]},
+{id:'supersus',c:'Tools',n:'SuperSus Stalker',i:'crosshair',p:'/api/supersusstalk',kind:'json',parse:P.supersus,f:[{k:'id',l:'Space ID',ph:'20183587',im:'numeric'}]},
+{id:'coc',c:'Tools',n:'Cek Clan CoC',i:'users',p:'/api/coc',kind:'json',parse:P.gen,f:[{k:'name',l:'Nama clan / tag',ph:'perjuangan'}]},
+{id:'chords',c:'Tools',n:'Chords Search',i:'music',p:'/api/chords',kind:'json',parse:P.list,f:[{k:'q',l:'Judul lagu',ph:'amnesia'}]},
+{id:'chordsdetail',c:'Tools',n:'Chords Detail',i:'music',p:'/api/chordsdetail',kind:'json',parse:P.chords,f:[{k:'detail',l:'URL tab Ultimate Guitar',t:LK,ph:'https://tabs.ultimate-guitar.com/...'}]},
+{id:'efootbal',c:'Tools',n:'Pemain eFootball',i:'users',p:'/api/efootbal',kind:'json',parse:P.efoot,f:[{k:'name',l:'Nama pemain',ph:'ronaldo'}]},
+{id:'buildml',c:'Tools',n:'Build ML',i:'sliders-horizontal',p:'/api/buildml/',kind:'json',parse:P.gen,key:1,f:[{k:'hero',l:'Nama hero',ph:'fanny'}]},
+{id:'stalkml2',c:'Tools',n:'Stalker ML (API Key)',i:'crosshair',p:'/api/stalkml/',kind:'json',parse:P.ml,key:1,f:[{k:'id',l:'User ID',ph:'12345678',im:'numeric'},{k:'zone',l:'Zone ID',ph:'1234',im:'numeric'}]},
+{id:'netflix',c:'Tools',n:'Netflix Token',i:'film',p:'/api/netflix',kind:'json',parse:P.gen,key:1,f:[{k:'targetCountry',l:'Negara',ph:'IN'}]},
+{id:'region',c:'Tools',n:'Netflix Region',i:'film',p:'/api/region',kind:'json',parse:P.gen,key:1,f:[]},
+{id:'capcutpreset',c:'Tools',n:'Cari Preset CapCut',i:'sliders-horizontal',p:'/api/capcutpreset',kind:'json',parse:P.gen,key:1,f:[{k:'q',l:'Kata kunci',ph:'amnesia'}]},
 {id:'uploader',c:'Tools',n:'Uploader',i:'cloud-upload',kind:'uploader',f:[]}
 ];
-const CATS=['Semua','Generator','Downloader','AI','Tools'];
+const CATS=['Semua','Generator','Downloader','AI','Canvas','Anime','Search','Tools','Info','Islami','Random','Berita'];
 let cat='Semua',q='';
 
 /* ===== menjalankan tool ===== */
@@ -510,6 +695,7 @@ async function run(t,v){
   const qs=new URLSearchParams();
   Object.entries(t.x||{}).forEach(([k,val])=>qs.set(k,val));
   t.f.forEach(f=>{if(v[f.k]){qs.set(f.k,v[f.k]);if(f.al)qs.set(f.al,v[f.k])}});
+  if(t.key){const k=getKey();if(!k)throw new Error('API Key belum diatur. Klik ikon kunci di header.');qs.set('key',k)}
   const url=API+t.p+'?'+qs;
   let r;
   try{r=await smart(url)}
@@ -517,11 +703,11 @@ async function run(t,v){
     if(e.net&&t.kind==='img')return{src:url};
     throw e;
   }
-  const ct=r.headers.get('content-type')||'';
-  if(t.kind==='img'){
-    if(r.ok&&ct.startsWith('image/'))return{blob:await r.blob()};
-    let m='';try{const j=await r.json();m=j.message||j.error||''}catch{}
-    throw new Error((typeof m==='string'&&m)||'Gagal membuat gambar (HTTP '+r.status+')');
+  const ct=(r.headers.get('content-type')||'').toLowerCase();
+  if(t.kind==='img'||t.kind==='blob'){
+    if(r.ok&&/^(image|video|audio)\//.test(ct))return{blob:await r.blob()};
+    let m='';try{const j=await r.json();m=j.message||j.error||j.msg||''}catch{}
+    throw new Error((typeof m==='string'&&m)||('Gagal membuat '+(t.kind==='img'?'gambar':'media')+' (HTTP '+r.status+')'));
   }
   let j;try{j=await r.json()}catch{throw new Error('Respons bukan JSON (HTTP '+r.status+')')}
   if(!r.ok||j.status===false||j.ok===false){const e=j.message||j.error||j.msg;throw new Error(typeof e==='string'&&e?e:'Gagal (HTTP '+r.status+')')}
@@ -564,6 +750,15 @@ function showImg(b,t,box,src){
   $('#bg').onerror=()=>{box.innerHTML='<div class="err"><i data-lucide="triangle-alert"></i><span class="g1">Gagal memuat gambar dari server.</span></div>';ic()};
   if(!src)$('#sv').onclick=()=>save(b,t.id+'-'+Date.now()+'.'+(ext(b.type)||'png'));
 }
+function showMedia(b,t,box){
+  const u=URL.createObjectURL(b),ty=(b.type||'').split(';')[0];
+  const out=ty.startsWith('video')?'mp4':ty.startsWith('audio')?'mp3':ext(ty)||'bin';
+  const n=t.id+'-'+Date.now()+'.'+out;
+  const tag=ty.startsWith('video')?`<video class="big" controls playsinline src="${u}"></video>`:ty.startsWith('audio')?`<audio controls src="${u}" style="width:100%"></audio>`:`<img class="big" src="${u}" referrerpolicy="no-referrer">`;
+  box.innerHTML=`<div class="res">${tag}<div class="row"><button class="b k" style="flex:1" id="sv"><i data-lucide="download"></i>Unduh</button><a class="b" href="${u}" target="_blank" rel="noopener"><i data-lucide="external-link"></i></a></div></div>`;
+  $('#sv').onclick=()=>save(b,n);
+  ic();
+}
 
 /* ===== halaman ===== */
 function fld(f){
@@ -589,7 +784,7 @@ function tool(t){
     const iv=setInterval(()=>{const el=$('#el');if(el)el.textContent='Memproses... '+Math.floor((Date.now()-t0)/1000)+'s'},1000);
     try{
       const r=await run(t,v);out.innerHTML='';
-      r.src?showImg(null,t,out,r.src):r.blob?showImg(r.blob,t,out):show(r.m,out);
+      r.src?showImg(null,t,out,r.src):r.blob?(t.kind==='blob'?showMedia(r.blob,t,out):showImg(r.blob,t,out)):show(r.m,out);
     }catch(err){
       out.innerHTML=`<div class="err"><i data-lucide="triangle-alert"></i><span class="g1">${esc(err.message)}</span><button type="button" class="b sm" id="retry">Coba lagi</button></div>`;
       $('#retry').onclick=()=>fm.requestSubmit();
@@ -688,6 +883,7 @@ document.addEventListener('toggle',e=>{
 },true);
 const setTheme=d=>{document.documentElement.classList.toggle('d',d);const m=$('meta[name=theme-color]');if(m)m.content=d?'#151412':'#f3efe6'};
 $('#theme').onclick=()=>{const d=!document.documentElement.classList.contains('d');setTheme(d);try{localStorage.setItem('nx-theme2',d?'d':'l')}catch{}};
+$('#apikey').onclick=()=>{const k=prompt('API Key Nexa (kosongkan untuk menghapus):',getKey());if(k===null)return;const v=k.trim();try{v?localStorage.setItem(KEYL,v):localStorage.removeItem(KEYL)}catch{}toast(v?'API Key disimpan':'API Key dihapus')};
 try{if(localStorage.getItem('nx-theme2')==='d')setTheme(true)}catch{}
 ic();route();ping();
 </script>
