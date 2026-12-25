@@ -27,7 +27,7 @@ Total **131 tool** dalam 11 kategori:
 | Kategori | Tool |
 | --- | --- |
 | Generator | Fake FF Duo, Fake FF Solo, WMP 1, WMP 2, Nokia, IQC, IQC Dark, TTQC, QC WhatsApp, Instagram Story, Fake Call, To QR |
-| Downloader | TikTok, Instagram, CapCut, Spotify, Apple Music, MediaFire, Pinterest, Quran Audio, AIO Downloader, SoundCloud, Facebook, Instagram (Semua), Instagram Stories, YouTube Audio (Cari), YouTube Video (Cari), YouTube MP4, Spotify Cari, Spotify Playlist, YouTube Playlist |
+| Downloader | AIO Downloader, TikTok, Instagram, CapCut, Spotify, Apple Music, MediaFire, Pinterest, Quran Audio, SoundCloud, Facebook, Instagram (Semua), Instagram Stories, YouTube Audio (Cari), YouTube Video (Cari), YouTube MP4, Spotify Cari, Spotify Playlist, YouTube Playlist |
 | AI | ChatGPT Pro, GPT-4, Felo AI, Meta Llama, DeepSeek AI, Character AI, Img to Prompt, Suno AI Music\*, Suno Task Status\*, Text2Music\*, Text2Music Get\*, DeepSeek V4 Flash\* |
 | Canvas | Brat, Brat Video, Brat Video 2, Fake FF Squad, Fake FF Quintet, Fake FF Old, Fake ML, Drake Meme, TTP (Text to PNG), Smeme, Foto to ASCII, MP4 to ASCII, Music Card |
 | Anime | Animasu (Search, Detail, Stream, Ongoing, Completed, Populer, Jadwal), Animekuindo (Search, Detail, Stream, Terbaru, Tamat), Komiku (Home, Terbaru, Detail, Search, Chapter), Komikindo Search |
